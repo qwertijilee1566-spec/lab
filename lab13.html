@@ -1,56 +1,64 @@
 <!DOCTYPE html>
-<html>
+<html lang="mn">
 <head>
-  <title>AR.js + Hiro Marker</title>
-  <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js/aframe/build/aframe-ar.js"></script>
+  <meta charset="UTF-8">
+  <title>AR Surface Placement</title>
+  <style>body { margin: 0; overflow: hidden; }</style>
 </head>
-<body style="margin:0; overflow:hidden;">
-  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: true">
+<body>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
+import { ARButton } from 'https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/webxr/ARButton.js';
 
-    <!-- Hiro marker -->
-    <a-marker preset="hiro" id="hiroMarker"></a-marker>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeeeeee);
 
-    <!-- Camera -->
-    <a-entity camera></a-entity>
-  </a-scene>
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.01, 20);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
 
-  <script type="module">
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js";
+// Light
+const light = new THREE.HemisphereLight(0xffffff, 0xbbbbff, 1);
+scene.add(light);
 
-    window.addEventListener("load", () => {
-      const marker = document.querySelector("#hiroMarker");
-      let cube = null;
+// AR Button
+document.body.appendChild(ARButton.createButton(renderer, { requiredFeatures: ['hit-test'] }));
 
-      marker.addEventListener("markerFound", () => {
-        console.log("Hiro marker detected!");
+// Object to place
+const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+const material = new THREE.MeshNormalMaterial();
+const cube = new THREE.Mesh(geometry, material);
+cube.visible = false; // hide until we place it
+scene.add(cube);
 
-        const scene = marker.object3D;
+let controller = renderer.xr.getController(0);
+scene.add(controller);
 
-        if (!cube) {
-          const geometry = new THREE.BoxGeometry(1, 1, 1);
-          const material = new THREE.MeshNormalMaterial();
-          cube = new THREE.Mesh(geometry, material);
-          cube.position.set(0, 0.5, 0);
+const raycaster = new THREE.Raycaster();
+const tempMatrix = new THREE.Matrix4();
 
-          scene.add(cube);
-        }
-      });
+controller.addEventListener('select', () => {
+  cube.visible = true;
+  const position = new THREE.Vector3();
+  controller.getWorldPosition(position);
+  cube.position.copy(position).add(new THREE.Vector3(0, -0.1, -0.5)); // place in front of controller
+});
 
-      // Rotate cube every frame
-      AFRAME.registerComponent("rotate-cube", {
-        tick: function () {
-          if (cube) {
-            cube.rotation.x += 0.02;
-            cube.rotation.y += 0.02;
-          }
-        }
-      });
+function animate() {
+  renderer.setAnimationLoop(() => {
+    renderer.render(scene, camera);
+  });
+}
 
-      // Attach rotate-cube component to scene
-      const sceneEl = document.querySelector("a-scene");
-      sceneEl.setAttribute("rotate-cube", "");
-    });
-  </script>
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
 </body>
 </html>
